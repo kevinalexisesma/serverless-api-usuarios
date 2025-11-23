@@ -1,0 +1,38 @@
+# "org" ensures this Service is used with the correct Serverless Framework Access Key.
+org: kevineslava
+# "service" is the name of this project. This will also be added to your AWS resource names.
+service: api-usuarios
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-2
+
+functions:
+  getUser:
+    handler: handler.getUser
+    events:
+      - httpApi:
+          path: /usuarios/{id}
+          method: get
+
+  createUser:
+    handler: handler.createUser
+    events:
+      - httpApi:
+          path: /usuarios
+          method: post
+
+  updateUser:
+    handler: handler.updateUser
+    events:
+      - httpApi:
+          path: /usuarios/{id}
+          method: put
+
+  deleteUser:
+    handler: handler.deleteUser
+    events:
+      - httpApi:
+          path: /usuarios/{id}
+          method: delete
