@@ -1,40 +1,77 @@
-let usuarios = [
-  { id: "1", nombre: "Kevin", email: "kevin@example.com" },
-  { id: "2", nombre: "Ana", email: "ana@example.com" }
-];
-
-module.exports.getUser = async (event) => {
-  const id = event.pathParameters.id;
-  const user = usuarios.find(u => u.id === id);
-  return {
-    statusCode: user ? 200 : 404,
-    body: JSON.stringify(user || { error: "Usuario no encontrado" })
-  };
-};
+const AWS = require('aws-sdk');
+const dynamo = new AWS.DynamoDB.DocumentClient();
 
 module.exports.createUser = async (event) => {
   const body = JSON.parse(event.body);
-  usuarios.push(body);
-  return {
-    statusCode: 201,
-    body: JSON.stringify(body)
+  const params = {
+    TableName: 'usuarios',
+    Item: {
+      id: body.id,
+      nombre: body.nombre,
+      email: body.email
+    }
   };
+
+  try {
+    await dynamo.put(params).promise();
+    return { statusCode: 201, body: JSON.stringify(params.Item) };
+  } catch (err) {
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+  }
+};
+
+module.exports.getUser = async (event) => {
+  const id = event.pathParameters.id;
+  const params = {
+    TableName: 'usuarios',
+    Key: { id }
+  };
+
+  try {
+    const result = await dynamo.get(params).promise();
+    if (!result.Item) {
+      return { statusCode: 404, body: JSON.stringify({ error: "Usuario no encontrado" }) };
+    }
+    return { statusCode: 200, body: JSON.stringify(result.Item) };
+  } catch (err) {
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+  }
 };
 
 module.exports.updateUser = async (event) => {
   const id = event.pathParameters.id;
   const body = JSON.parse(event.body);
-  let user = usuarios.find(u => u.id === id);
-  if (user) {
-    user.nombre = body.nombre;
-    user.email = body.email;
-    return { statusCode: 200, body: JSON.stringify(user) };
+  const params = {
+    TableName: 'usuarios',
+    Key: { id },
+    UpdateExpression: "set nombre = :n, email = :e",
+    ExpressionAttributeValues: {
+      ":n": body.nombre,
+      ":e": body.email
+    },
+    ReturnValues: "ALL_NEW"
+  };
+
+  try {
+    const result = await dynamo.update(params).promise();
+    return { statusCode: 200, body: JSON.stringify(result.Attributes) };
+  } catch (err) {
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
-  return { statusCode: 404, body: JSON.stringify({ error: "Usuario no encontrado" }) };
 };
+
 
 module.exports.deleteUser = async (event) => {
   const id = event.pathParameters.id;
-  usuarios = usuarios.filter(u => u.id !== id);
-  return { statusCode: 200, body: JSON.stringify({ message: "Usuario eliminado" }) };
+  const params = {
+    TableName: 'usuarios',
+    Key: { id }
+  };
+
+  try {
+    await dynamo.delete(params).promise();
+    return { statusCode: 200, body: JSON.stringify({ message: "Usuario eliminado" }) };
+  } catch (err) {
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+  }
 };
