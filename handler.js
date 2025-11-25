@@ -1,5 +1,7 @@
 const AWS = require('aws-sdk');
 const dynamo = new AWS.DynamoDB.DocumentClient();
+const sqs = new AWS.SQS();
+const sns = new AWS.SNS();
 
 module.exports.createUser = async (event) => {
   const body = JSON.parse(event.body);
@@ -14,11 +16,18 @@ module.exports.createUser = async (event) => {
 
   try {
     await dynamo.put(params).promise();
+
+    await sqs.sendMessage({
+      QueueUrl: process.env.SQS_URL,
+      MessageBody: JSON.stringify(params.Item)
+    }).promise();
+
     return { statusCode: 201, body: JSON.stringify(params.Item) };
   } catch (err) {
     return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
 };
+
 
 module.exports.getUser = async (event) => {
   const id = event.pathParameters.id;
@@ -74,4 +83,17 @@ module.exports.deleteUser = async (event) => {
   } catch (err) {
     return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
+};
+
+module.exports.enviarCorreos = async (event) => {
+  for (const record of event.Records) {
+    const usuario = JSON.parse(record.body);
+
+    await sns.publish({
+      TopicArn: process.env.SNS_TOPIC,
+      Message: `Nuevo usuario creado: ${usuario.nombre} (${usuario.email})`
+    }).promise();
+  }
+
+  return { statusCode: 200, body: "Correos enviados" };
 };
