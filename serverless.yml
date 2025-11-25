@@ -20,6 +20,21 @@ provider:
           Resource:
             - arn:aws:dynamodb:${self:provider.region}:*:table/usuarios
 
+        - Effect: Allow
+          Action:
+            - sqs:SendMessage
+            - sqs:ReceiveMessage
+            - sqs:DeleteMessage
+            - sqs:GetQueueAttributes
+          Resource:
+            - arn:aws:sqs:${self:provider.region}:*:usuarios-queue
+
+        - Effect: Allow
+          Action:
+            - sns:Publish
+          Resource:
+            - arn:aws:sns:${self:provider.region}:*:correos-topic
+
 functions:
   getUser:
     handler: handler.getUser
@@ -34,6 +49,9 @@ functions:
       - httpApi:
           path: /usuarios
           method: post
+    environment:
+      SQS_URL:
+        Ref: UsuariosQueue
 
   updateUser:
     handler: handler.updateUser
@@ -48,6 +66,16 @@ functions:
       - httpApi:
           path: /usuarios/{id}
           method: delete
+
+  enviarCorreos:
+    handler: handler.enviarCorreos
+    events:
+      - sqs:
+          arn:
+            Fn::GetAtt: [UsuariosQueue, Arn]
+    environment:
+      SNS_TOPIC:
+        Ref: CorreosTopic
 
 resources:
   Resources:
@@ -64,3 +92,21 @@ resources:
         BillingMode: PAY_PER_REQUEST
         SSESpecification:
           SSEEnabled: true
+
+    UsuariosQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: usuarios-queue
+
+    CorreosTopic:
+      Type: AWS::SNS::Topic
+      Properties:
+        TopicName: correos-topic
+
+    CorreosSubscription:
+      Type: AWS::SNS::Subscription
+      Properties:
+        TopicArn:
+          Ref: CorreosTopic
+        Protocol: email
+        Endpoint: kevinalexisesma@ufps.edu.co
